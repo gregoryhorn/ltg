@@ -1,0 +1,25 @@
+name: Report a bug
+description: Report a bug without sharing private information.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Search existing issues first. Remove tokens, account names and private data.
+  - type: textarea
+    id: field0
+    attributes:
+      label: "LTG revision, OS, Python and MCP client"
+    validations:
+      required: true
+  - type: textarea
+    id: field1
+    attributes:
+      label: "Tool name and minimal steps to reproduce"
+    validations:
+      required: true
+  - type: textarea
+    id: field2
+    attributes:
+      label: "Expected and actual result with redacted errors"
+    validations:
+      required: true

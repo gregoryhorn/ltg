@@ -1,0 +1,53 @@
+name: Tests and tool manual
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.13'
+      - run: pip install .
+      - run: ltg list && ltg docs > README.generated.md
+      - run: pip install '.[browser,extract,youtube]'
+      - run: python -m unittest discover -s tests
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: reference
+          path: README.generated.md
+          if-no-files-found: error
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    concurrency: reference
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: reference
+          path: ${{ runner.temp }}/manual
+      - name: Publish generated Markdown only
+        shell: bash
+        run: |
+          git fetch origin refs/heads/main
+          [[ $(git rev-parse FETCH_HEAD) == "$GITHUB_SHA" ]] || exit 0
+          blob=$(git hash-object -w "$RUNNER_TEMP/manual/README.generated.md")
+          tree=$(printf '100644 blob %s\tREADME.md\n' "$blob" | git mktree)
+          parent=()
+          if git ls-remote --exit-code origin refs/heads/reference; then
+            git fetch origin refs/heads/reference
+            parent=(-p FETCH_HEAD)
+          fi
+          commit=$(git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit-tree "$tree" "${parent[@]}" -m "Reference for $GITHUB_SHA")
+          git push origin "$commit:refs/heads/reference"

@@ -1,0 +1,25 @@
+name: Propose a tool or improvement
+description: Propose a tool or improvement without sharing private information.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: Search existing issues first. Remove tokens, account names and private data.
+  - type: textarea
+    id: field0
+    attributes:
+      label: "What workflow is missing?"
+    validations:
+      required: true
+  - type: textarea
+    id: field1
+    attributes:
+      label: "Example inputs and useful output"
+    validations:
+      required: true
+  - type: textarea
+    id: field2
+    attributes:
+      label: "Permissions, dependencies, costs and failure cases"
+    validations:
+      required: true

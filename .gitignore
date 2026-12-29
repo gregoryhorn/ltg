@@ -1,0 +1,14 @@
+.venv/
+.100x/
+*.egg-info/
+__pycache__/
+*.py[cod]
+.env*
+*.db*
+*.pem
+*.key
+*credentials*
+*token.json
+build/
+dist/
+site/
