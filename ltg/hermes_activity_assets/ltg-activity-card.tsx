@@ -4,7 +4,7 @@ import { ExternalLink } from '@/lib/external-link'
 import type { LtgActivity } from './ltg-activity-model'
 
 type Source = NonNullable<LtgActivity['page']>
-const shell = 'min-w-0 rounded-lg border border-(--ui-stroke-secondary) bg-(--ui-bg-secondary) text-sm text-(--ui-text-primary)'
+const shell = 'min-w-0 rounded-lg border border-(--ui-stroke-secondary) bg-(--ui-bg-secondary) text-sm text-(--ui-text-primary) dark:bg-[#000]'
 const quiet = 'text-xs text-(--ui-text-secondary)'
 const focus = 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ui-accent)'
 const disclosure = `cursor-pointer px-3 py-2.5 ${quiet} ${focus}`

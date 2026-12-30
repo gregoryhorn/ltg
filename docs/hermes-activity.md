@@ -31,7 +31,7 @@ The integration consumes existing tool arguments, result and timing from the tra
 
 Use the existing tool activity setting and theme. Disclosures are keyboard-operable. Source links are explicit user navigation, never prefetched or followed automatically. Only credential-free HTTP(S) links are rendered as links. Payload text is escaped and bounded; untrusted tool or page text is not executed, and the cards do not read new data, write data, issue tool calls, retry a model operation, log payloads, or change permissions. The original result stays in its existing transcript location.
 
-Use a bordered theme surface so cards read as a group without adding shadows. Emphasize failures with a written badge and a contrasting edge; underline source links and show keyboard focus. When a search is folded, distinguish its total results from the two initially visible. Count extracts separately as pages.
+Use a black card surface in dark mode and a bordered theme surface in light mode. Neither uses shadows. Emphasize failures with a written badge and a contrasting edge; underline source links and show keyboard focus. When a search is folded, distinguish its total results from the two initially visible. Count extracts separately as pages.
 
 ## Verification
 
