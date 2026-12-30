@@ -4,13 +4,28 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+import aiohttp
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
-from ltg.cli import catalog, select
+from ltg.cli import catalog, invoke, select
+from ltg import web
 from ltg.reference import render
 
 
 class Gateway(unittest.IsolatedAsyncioTestCase):
+    async def test_extract_reports_fixable_setup_and_source_errors(self):
+        enabled = select(catalog(), 'web-extract')
+        args = {'url': 'https://docs.python.org/3/library/pathlib.html'}
+        for failure, message in [(ImportError(), 'extract extra'), (TimeoutError(), 'in time'),
+                                 (aiohttp.ClientResponseError(None, (), status=404), 'HTTP error')]:
+            with self.subTest(failure=type(failure).__name__), patch.object(web, 'extract', side_effect=failure):
+                result = await invoke(enabled, 'web-extract', args)
+                self.assertFalse(result['ok'])
+                self.assertIn(message, result['error'])
+                if isinstance(failure, aiohttp.ClientResponseError):
+                    self.assertEqual(result['status'], 404)
+
     def test_individual_tools_and_guides(self):
         entries = catalog()
         manual = render(entries)
