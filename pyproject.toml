@@ -20,4 +20,7 @@ youtube = ["google-api-python-client>=2,<3", "google-auth>=2,<3", "requests>=2.3
 ltg = "ltg.cli:main"
 
 [tool.setuptools]
-packages = ["ltg"]
+packages = ["ltg", "ltg.hermes_activity_assets"]
+
+[tool.setuptools.package-data]
+"ltg.hermes_activity_assets" = ["*.patch", "*.ts", "*.tsx", "LICENSE.hermes"]

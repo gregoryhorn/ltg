@@ -1,0 +1,141 @@
+diff --git a/apps/desktop/src/components/assistant-ui/tool/fallback.tsx b/apps/desktop/src/components/assistant-ui/tool/fallback.tsx
+index 82d86196e1..3774c6468c 100644
+--- a/apps/desktop/src/components/assistant-ui/tool/fallback.tsx
++++ b/apps/desktop/src/components/assistant-ui/tool/fallback.tsx
+@@ -81,6 +81,8 @@ import {
+   type ToolStatus,
+   type ToolTitleAction
+ } from './fallback-model'
++import { LtgActivityCard, LtgExtractGroup } from './ltg-activity-card'
++import { type LtgActivity, ltgActivity, ltgKind } from './ltg-activity-model'
+ import { isToolCallPart, summarizeToolRun } from './run-summary'
+ import { ToolRunTicker } from './run-ticker'
+ 
+@@ -1083,6 +1085,22 @@ function toolGroupKey(toolName: string, args: ToolCallMessagePartProps['args']):
+   return setThemeCall(toolName, args) ? SET_THEME_TOOL : toolName
+ }
+ 
++const LTG_EXTRACT = 'ltg:extract'
++const LTG_CARD = 'ltg:card'
++
++function LtgExtractRun({ start, end, children }: PropsWithChildren<{ start: number; end: number }>) {
++  const parts = useAuiState(state => state.message.parts)
++  const running = useAuiState(selectMessageRunning)
++  const activities = useMemo(
++    () => parts.slice(start, end)
++      .map(part => (part.type === 'tool-call' ? ltgActivity(part, running) : null))
++      .filter((activity): activity is LtgActivity => activity?.kind === 'extract'),
++    [end, parts, running, start]
++  )
++
++  return activities.length === end - start ? <LtgExtractGroup activities={activities} /> : children
++}
++
+ /**
+  * A range of consecutive tool calls, split into the cards that must stay on
+  * screen and the runs of activity between them.
+@@ -1100,6 +1118,8 @@ export const ToolGroupSlot: FC<PropsWithChildren<{ endIndex: number; startIndex:
+   startIndex
+ }) => {
+   const showToolActivity = useStore($showToolActivity)
++  const mode = useStore($toolViewMode)
++  const richLtg = showToolActivity && mode === 'product'
+ 
+   // Joined rather than returned as an array: assistant-ui compares selector
+   // results with `Object.is` and re-runs them on every store update, so a
+@@ -1107,11 +1127,22 @@ export const ToolGroupSlot: FC<PropsWithChildren<{ endIndex: number; startIndex:
+   const toolNameKey = useAuiState(state =>
+     state.message.parts
+       .slice(Math.max(0, startIndex), endIndex + 1)
+-      .map(part => (part.type === 'tool-call' ? toolGroupKey(part.toolName, part.args) : ''))
++      .map(part => {
++        if (part.type !== 'tool-call') return ''
++        const kind = richLtg ? ltgKind(part.toolName, part.args) : null
++        if (kind) return kind === 'extract' ? LTG_EXTRACT : LTG_CARD
++        return toolGroupKey(part.toolName, part.args)
++      })
+       .join('\u0000')
+   )
+ 
+-  const items = useMemo(() => splitRunItems(toolNameKey.split('\u0000')), [toolNameKey])
++  const names = useMemo(() => toolNameKey.split('\u0000'), [toolNameKey])
++  // Empty keys are stand-alone cards to the stock splitter. Coalesce just the
++  // adjacent extract keys below; intervening activity and message boundaries stay intact.
++  const items = useMemo(
++    () => splitRunItems(names.map(name => name === LTG_CARD || name === LTG_EXTRACT ? '' : name)),
++    [names]
++  )
+   const rows = Children.toArray(children)
+ 
+   // The run scaffold ("Explored N files") is part of the tool feed and follows
+@@ -1123,28 +1154,50 @@ export const ToolGroupSlot: FC<PropsWithChildren<{ endIndex: number; startIndex:
+ 
+   return (
+     <ToolEmbedContext.Provider value={false}>
+-      {items.map(item =>
+-        item.kind === 'card' ? (
+-          <Fragment key={`card:${item.index}`}>{rows[item.index]}</Fragment>
+-        ) : (
+-          <ToolRun endIndex={startIndex + item.end} key={`run:${item.start}`} startIndex={startIndex + item.start}>
+-            {rows.slice(item.start, item.end + 1)}
+-          </ToolRun>
+-        )
+-      )}
++      {items.map(item => {
++        if (item.kind === 'run') {
++          return (
++            <ToolRun endIndex={startIndex + item.end} key={`run:${item.start}`} startIndex={startIndex + item.start}>
++              {rows.slice(item.start, item.end + 1)}
++            </ToolRun>
++          )
++        }
++        const { index } = item
++        if (names[index] === LTG_EXTRACT) {
++          if (names[index - 1] === LTG_EXTRACT) return null
++          let end = index + 1
++          while (names[end] === LTG_EXTRACT) end += 1
++          if (end > index + 1) {
++            return (
++              <LtgExtractRun end={startIndex + end} key={`ltg-extract:${index}`} start={startIndex + index}>
++                {rows.slice(index, end)}
++              </LtgExtractRun>
++            )
++          }
++        }
++        return <Fragment key={`card:${index}`}>{rows[index]}</Fragment>
++      })}
+     </ToolEmbedContext.Provider>
+   )
+ }
+ 
+ /**
+- * Per-tool fallback. Now strictly returns a single ToolEntry — the
+- * grouping decision lives in ToolGroupSlot above, so this never swaps
+- * its return type and the underlying ToolEntry stays mounted across
+- * group-shape changes.
++ * Per-tool fallback. Grouping decisions live in ToolGroupSlot above.
+  */
+ type TimelineToolCallProps = ToolCallMessagePartProps &
+   Pick<ToolPart, 'completedAt' | 'innerToolName' | 'interrupted' | 'timestamp' | 'toolResultMetadata'>
+ 
++function LtgToolEntry({ part }: ToolEntryProps) {
++  const mode = useStore($toolViewMode)
++  const showToolActivity = useStore($showToolActivity)
++  const running = useAuiState(selectMessageRunning)
++  const activity = useMemo(
++    () => (mode === 'product' && showToolActivity ? ltgActivity(part, running) : null),
++    [mode, part, running, showToolActivity]
++  )
++  return activity ? <LtgActivityCard activity={activity} /> : <ToolEntry part={part} />
++}
++
+ export const ToolFallback = ({
+   toolCallId,
+   toolName,
+@@ -1171,5 +1224,5 @@ export const ToolFallback = ({
+     type: 'tool-call'
+   }
+ 
+-  return <ToolEntry part={part} />
++  return ltgKind(toolName, args) ? <LtgToolEntry part={part} /> : <ToolEntry part={part} />
+ }
