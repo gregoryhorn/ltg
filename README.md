@@ -1,56 +1,49 @@
 # Local Tool Gateway
 
-Give multiple AI agents the same tools without configuring each integration in every client. LTG runs as a local [Model Context Protocol](https://modelcontextprotocol.io/) server over standard input and output. **Every tool is optional. A new installation exposes zero tools.**
+Let your AI client read public pages, search a SearXNG instance, or use tools you run locally. LTG is a self-hosted [Model Context Protocol](https://modelcontextprotocol.io/) server over standard input and output. It runs on your machine; there’s no LTG account or hosted service. You choose which tools each client can see. Nothing is enabled by default.
 
 [Tool reference](https://github.com/gregoryhorn/ltg/blob/reference/README.md) · [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/gregoryhorn/ltg/issues/new/choose) · [MIT license](LICENSE)
 
 ![Local Tool Gateway: agents connect to a common catalog of optional tools](docs/ltg.png)
 
-## Installation
+## Quick start: read a public page
 
-With [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git installed:
-
-```sh
-uv tool install --python 3.13 git+https://github.com/gregoryhorn/ltg.git
-ltg list
-```
-
-Or run `pip install git+https://github.com/gregoryhorn/ltg.git` in a Python 3.11+ virtual environment. If your client cannot find `ltg`, use the full path to the installed executable.
-
-Try one tool locally without credentials or network requests:
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and [Git](https://git-scm.com/install/), then run this on Linux, macOS, or Windows. The `extract` extra is included in the install command. This example does not need a browser, API key, or search server.
 
 ```sh
-printf '{}' | ltg --enable gateway_status call gateway_status
+uv tool install --python 3.13 'local-tool-gateway[extract] @ git+https://github.com/gregoryhorn/ltg.git'
 ```
 
-The response lists only `gateway_status`. `ltg list` is a local configuration aid: it shows all names and whether each is on or off. Agents see only enabled tools.
+Try it outside an AI client first (Bash, Zsh, or PowerShell):
+
+```sh
+echo '{"url":"https://docs.python.org/3/library/pathlib.html"}' | ltg --enable web-extract call web-extract
+```
+
+You should get `"ok": true`, the final URL, a `text` field containing the Python documentation, and a `truncated` flag. Extraction needs outbound access to public IPv4 HTTP(S) sites. For a check that makes no network request, run `echo '{}' | ltg --enable gateway_status call gateway_status` instead.
+
+If `ltg` is not found, run `uv tool update-shell`, then open a new terminal. For a GUI client, use the full executable path: `command -v ltg` in Bash/Zsh or `(Get-Command ltg).Source` in PowerShell. You can also install the same package specification with `pip install` in a Python 3.11+ virtual environment.
 
 ## Connect an agent
 
-Add this entry to a client that accepts MCP stdio configuration. Reuse it in other clients or choose a different set for each.
+Add this entry to a client that accepts `mcpServers` configuration, such as Claude Desktop, then restart the client. In a client with an MCP settings form, choose **stdio**, use `ltg` as the command, and supply the same arguments.
 
 ```json
 {
   "mcpServers": {
     "ltg": {
       "command": "ltg",
-      "args": ["--enable", "gateway_status,web-extract", "serve"]
+      "args": ["--enable", "web-extract", "serve"]
     }
   }
 }
 ```
 
-For `web-extract`, install the `extract` extra first. For example, to install with all optional Python dependencies:
-
-```sh
-uv tool install --force --python 3.13 'local-tool-gateway[extract,browser,youtube] @ git+https://github.com/gregoryhorn/ltg.git'
-```
-
-Installing extras **does not grant access**. For browser automation, set `LTG_CHROME` to the absolute path of a compatible Chrome executable. Other integrations may require their own CLI, account or local service. See the [generated guide](https://github.com/gregoryhorn/ltg/blob/reference/README.md) for setup, input schemas, examples, outputs and limits.
+Try: **“Use `web-extract` to read `https://docs.python.org/3/library/pathlib.html` and explain the difference between pure and concrete paths.”** Only `web-extract` is available to the client in this example. If the client can’t find LTG, replace `command` with the full executable path; use forward slashes or escaped backslashes in Windows JSON paths.
 
 ## Select tools
 
-Set `LTG_ENABLE` to comma-separated names or use `--enable` before the command to replace it. An empty string disables everything. Unknown names stop startup. Restart the MCP process after changes.
+Run `ltg list` to see the catalogue and selection. Set `LTG_ENABLE` to comma-separated names, or override it with `--enable` before the command. An empty string disables everything. Unknown names stop startup. Restart the MCP process after changes.
 
 | Optional group | What it enables |
 | --- | --- |
@@ -62,6 +55,8 @@ Set `LTG_ENABLE` to comma-separated names or use `--enable` before the command t
 | `@youtube` | Private video upload |
 
 Use exact names to avoid automatically including new tools added to a group. For example, `ltg --enable google_youtube serve` enables public metadata without uploads or Workspace access. Workspace tools can write data. Enable them only for trusted clients.
+
+Tools beyond extraction are bring-your-own setup: `web-search` needs a trusted SearXNG instance with JSON enabled; `web-browse` needs the `browser` extra and compatible Chrome; Google, Android, model, and image tools need the accounts, devices, or services specified in the [tool reference](https://github.com/gregoryhorn/ltg/blob/reference/README.md). Installing extras does not enable tools or grant permissions. `ltg docs` shows the full setup and limits for your installed version.
 
 Each client launches its own process. Only `gateway_usage` turns on the gateway’s SQLite metrics, shared under `~/.local/state/ltg` unless `LTG_STATE` is set. Adapters can maintain their own job state. There is no public listener or hosted account required by LTG itself. See [security guidance](SECURITY.md).
 

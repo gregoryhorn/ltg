@@ -40,12 +40,15 @@ async def fetch(client, url):
 
 
 async def extract(client, url):
-    import trafilatura
     final, mime, body = await fetch(client, url)
     if mime.split(';')[0] not in ('text/html', 'application/xhtml+xml', 'text/plain'):
         raise ValueError('Expected HTML or plain text')
-    text = body.decode('utf-8', 'replace') if mime.startswith('text/plain') else await asyncio.to_thread(
-        trafilatura.extract, body, url=final, include_comments=False, include_links=True, output_format='markdown')
+    if mime.startswith('text/plain'):
+        text = body.decode('utf-8', 'replace')
+    else:
+        import trafilatura
+        text = await asyncio.to_thread(trafilatura.extract, body, url=final, include_comments=False,
+                                       include_links=True, output_format='markdown')
     if not text or not text.strip():
         raise ValueError('No readable text; try web-browse')
     return {'url':final, 'text':text[:24000], 'truncated':len(text)>24000}
@@ -119,6 +122,15 @@ async def call(owner, name, args):
                 rows = (await res.json())['results'][:args.get('limit', 5)]
                 return dict(ok=True, results=[{k:r.get(k) for k in ('title','url','content')} for r in rows])
     connector = aiohttp.TCPConnector(family=socket.AF_INET, socket_factory=public_socket, limit=8)
-    async with asyncio.timeout(35), aiohttp.ClientSession(connector=connector, cookie_jar=aiohttp.DummyCookieJar(),
-            timeout=aiohttp.ClientTimeout(total=12), trust_env=False) as client:
-        return dict(ok=True, **await extract(client, URL(args['url'])))
+    try:
+        async with asyncio.timeout(35), aiohttp.ClientSession(connector=connector, cookie_jar=aiohttp.DummyCookieJar(),
+                timeout=aiohttp.ClientTimeout(total=12), trust_env=False) as client:
+            return dict(ok=True, **await extract(client, URL(args['url'])))
+    except ImportError:
+        return dict(ok=False, error='HTML extraction requires the extract extra. See Quick start in the LTG README.')
+    except aiohttp.ClientResponseError as error:
+        return dict(ok=False, error='The source site returned an HTTP error.', status=error.status)
+    except TimeoutError:
+        return dict(ok=False, error='The source site did not respond in time.')
+    except aiohttp.ClientError:
+        return dict(ok=False, error='Could not connect to the public source site.')
