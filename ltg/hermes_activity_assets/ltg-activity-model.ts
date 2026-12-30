@@ -39,10 +39,15 @@ function json(value: unknown): unknown {
 }
 
 function resolve(toolName: string, args: unknown) {
-  const wrapper = record(args)
-  const bridged = (toolName === 'tool_call' || toolName === 'tool_calls') && typeof wrapper?.name === 'string'
-  const name = (bridged ? wrapper.name as string : toolName).replaceAll('-', '_')
-  return { kind: Object.hasOwn(tools, name) ? tools[name] : null, args: bridged ? wrapper.arguments : args }
+  const wrapper = record(json(args))
+  const bridge = toolName === 'tool_call' || toolName === 'tool_calls'
+  // Deferred local calls are split into single entries before execution.
+  // Never attribute a multi-tool result to just one entry.
+  const calls = bridge ? json(wrapper?.calls) : undefined
+  const entry = calls === undefined ? wrapper : Array.isArray(calls) ? (calls.length === 1 ? record(calls[0]) : undefined) : record(calls)
+  const bridgedName = bridge ? text(entry?.name) : undefined
+  const name = (bridgedName ?? toolName).replaceAll('-', '_')
+  return { kind: Object.hasOwn(tools, name) ? tools[name] : null, name, args: bridgedName ? entry?.arguments : args }
 }
 
 export function ltgKind(toolName: string, args?: unknown): LtgKind | null {
@@ -64,6 +69,19 @@ function payload(value: unknown, depth = 0): Record<string, unknown> | undefined
     return data.isError === true ? { ...body, ok: false } : body
   }
   return data
+}
+
+// Web replies are persisted with an untrusted-result wrapper. Match the
+// source to the call and read only the delimited JSON, never the notice.
+function transcriptPayload(value: unknown, toolName: string) {
+  if (typeof value !== 'string' || !value.startsWith('<untrusted_tool_result ')) return payload(value)
+  if (value.length > 512_000) return undefined
+  const opening = /^<untrusted_tool_result source="([a-zA-Z0-9_-]+)">\r?\n/.exec(value)
+  if (!opening || opening[1].replaceAll('-', '_') !== toolName) return undefined
+  const separator = /\r?\n\r?\n/.exec(value.slice(opening[0].length))
+  const end = /\r?\n<\/untrusted_tool_result>\s*$/.exec(value)
+  if (!separator || !end) return undefined
+  return payload(value.slice(opening[0].length + separator.index + separator[0].length, end.index))
 }
 
 function source(title: string | undefined, address: unknown, snippet?: string): Source | undefined {
@@ -98,7 +116,7 @@ export function ltgActivity(input: LtgInput, running: boolean): LtgActivity | nu
   if (running && input.result === undefined && input.completedAt === undefined && !input.isError) {
     return { ...card, status: 'running' }
   }
-  const data = payload(input.result)
+  const data = transcriptPayload(input.result, call.name)
   const reason = text(data?.reason) ?? text(data?.error)
   if (kind === 'model' && data) {
     card.host = text(data.host) ?? card.host

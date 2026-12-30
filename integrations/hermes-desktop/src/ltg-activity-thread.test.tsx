@@ -15,7 +15,7 @@ stubThreadViewportSize()
 const search = { results: ['First', 'Second', 'Third'].map(title => ({ title, url: `https://example.org/${title}` })) }
 const extract = (slug: string) => ({ ok: true, title: slug, text: `Preview for ${slug}`, url: `https://example.org/${slug}` })
 
-function call(id: string, name: string, args: Record<string, string>, result?: unknown) {
+function call(id: string, name: string, args: Record<string, unknown>, result?: unknown) {
   return { type: 'tool-call', toolCallId: id, toolName: name, args, argsText: JSON.stringify(args), result } as const
 }
 
@@ -41,7 +41,10 @@ describe('inline LTG in the transcript', () => {
       call('2', 'mcp__ltg__web_extract', {}, extract('alpha')),
       call('3', 'mcp__ltg__web_extract', {}, extract('beta')),
       call('4', 'read_file', { path: '/example' }, { content: 'unrelated' }),
-      call('5', 'mcp__ltg__web_extract', {}, extract('gamma')),
+      call('5', 'tool_call', {
+        calls: [{ name: 'mcp__ltg__web_extract', arguments: { url: 'https://example.org/gamma' } }],
+        hermes_tool_labels: [{ kind: 'mcp', app: 'ltg', name: 'mcp__ltg__web_extract', text: 'Ltg · web extract' }]
+      }, extract('gamma')),
       call('6', 'mcp__elsewhere__web_search', {}, { ok: true, ...search }),
       { type: 'text', text: 'Transcript end' }
     ])
@@ -57,6 +60,7 @@ describe('inline LTG in the transcript', () => {
     expect(screen.getByText('Preview for alpha')).toBeTruthy()
     expect(screen.getByText('Preview for beta')).toBeTruthy()
     expect(groups[0].parentElement?.textContent).not.toContain('gamma')
+    expect(screen.getByRole('link', { name: 'gamma' }).getAttribute('href')).toBe('https://example.org/gamma')
     act(() => setToolViewMode('technical'))
     expect(screen.queryByRole('link', { name: 'First' })).toBeNull()
     const stockSummary = container.querySelector('[data-tool-summary] button')

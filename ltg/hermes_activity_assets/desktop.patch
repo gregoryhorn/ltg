@@ -139,3 +139,40 @@ index 82d86196e1..3774c6468c 100644
 -  return <ToolEntry part={part} />
 +  return ltgKind(toolName, args) ? <LtgToolEntry part={part} /> : <ToolEntry part={part} />
  }
+diff --git a/apps/desktop/src/components/assistant-ui/thread/message-parts.tsx b/apps/desktop/src/components/assistant-ui/thread/message-parts.tsx
+--- a/apps/desktop/src/components/assistant-ui/thread/message-parts.tsx
++++ b/apps/desktop/src/components/assistant-ui/thread/message-parts.tsx
+@@ -22,6 +22,7 @@
+ import { TimelineTimestamp } from '@/components/assistant-ui/thread/timeline-timestamp'
+ import { DelegateTool } from '@/components/assistant-ui/tool/delegate'
+ import { ToolFallback, ToolGroupSlot } from '@/components/assistant-ui/tool/fallback'
+ import { parseMaybeObject, toolCallFailed } from '@/components/assistant-ui/tool/fallback-model'
++import { ltgKind } from '@/components/assistant-ui/tool/ltg-activity-model'
+ import { formatElapsed, useElapsedSeconds, useMeasuredDuration } from '@/components/chat/activity-timer'
+ import { ActivityTimerText } from '@/components/chat/activity-timer-text'
+@@ -39,6 +40,7 @@
+ import { $reasoningCollapsedByDefault, $showReasoning } from '@/store/reasoning-disclosure'
+ import { useForcedTextDirection } from '@/store/text-direction'
+ import { $showToolActivity } from '@/store/tool-activity'
++import { $toolViewMode } from '@/store/tool-view'
+ 
+ type TimelineToolCallProps = ToolCallMessagePartProps & { completedAt?: number; timestamp?: number }
+ 
+@@ -150,5 +152,6 @@
+ 
+ const ChainToolFallback: FC<TimelineToolCallProps> = props => {
+   const showToolActivity = useStore($showToolActivity)
++  const toolViewMode = useStore($toolViewMode)
+ 
+   // todo parts are hoisted to a dedicated panel above the message content.
+@@ -186,6 +189,10 @@
+     return <ThemeToolPart {...props} />
+   }
+ 
++  if (showToolActivity && toolViewMode === 'product' && ltgKind(props.toolName, props.args)) {
++    return <ToolFallback {...props} />
++  }
++
+   if (toolLabels(props.args).length > 0) {
+     return <ConnectorExecution {...props} />
+   }
