@@ -41,6 +41,10 @@ Add this entry to a client that accepts `mcpServers` configuration, such as Clau
 
 Try: **“Use `web-extract` to read `https://docs.python.org/3/library/pathlib.html` and explain the difference between pure and concrete paths.”** Only `web-extract` is available to the client in this example. If the client can’t find LTG, replace `command` with the full executable path; use forward slashes or escaped backslashes in Windows JSON paths.
 
+### Rich activity in Hermes Desktop
+
+The optional [Hermes Desktop integration](docs/hermes-activity.md) replaces supported LTG rows in the chat with inline result cards. It is included in the LTG package; it requires a compatible Hermes source checkout and a client rebuild. LTG does not modify your installed app or MCP settings.
+
 ## Select tools
 
 Run `ltg list` to see the catalogue and selection. Set `LTG_ENABLE` to comma-separated names, or override it with `--enable` before the command. An empty string disables everything. Unknown names stop startup. Restart the MCP process after changes.

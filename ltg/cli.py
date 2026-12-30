@@ -105,7 +105,17 @@ def main():
     sub.add_parser('list', help='Show available tools and selection')
     sub.add_parser('docs', help='Print complete Markdown reference')
     sub.add_parser('call', help='Read a JSON object from stdin').add_argument('name')
+    activity = sub.add_parser('hermes-activity', help='Apply the inline activity integration to Hermes source')
+    activity.add_argument('checkout', help='Path to the Hermes Agent Git checkout')
+    activity.add_argument('--check', action='store_true', help='Check without writing files')
+    activity.add_argument('--revert', action='store_true', help='Remove the unchanged integration')
     options = parser.parse_args()
+    if options.command == 'hermes-activity':
+        from .hermes_activity import apply
+        try:
+            return apply(options.checkout, check=options.check, revert=options.revert)
+        except ValueError as error:
+            parser.error(str(error))
     entries = catalog()
     if options.command == 'docs':
         from .reference import render
