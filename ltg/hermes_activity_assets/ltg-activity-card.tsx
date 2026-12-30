@@ -4,7 +4,7 @@ import { ExternalLink } from '@/lib/external-link'
 import type { LtgActivity } from './ltg-activity-model'
 
 type Source = NonNullable<LtgActivity['page']>
-const shell = 'min-w-0 rounded-lg border border-(--ui-stroke-secondary) bg-(--ui-bg-card) text-sm text-(--ui-text-primary)'
+const shell = 'min-w-0 rounded-lg border border-(--ui-stroke-secondary) bg-(--ui-bg-secondary) text-sm text-(--ui-text-primary)'
 const quiet = 'text-xs text-(--ui-text-secondary)'
 const focus = 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ui-accent)'
 const disclosure = `cursor-pointer px-3 py-2.5 ${quiet} ${focus}`
@@ -22,7 +22,7 @@ function SourceRow({ source, excerpt = false }: { source: Source; excerpt?: bool
   return (
     <div className="grid min-w-0 gap-0.5 wrap-anywhere">
       <div className="font-medium">
-        {source.url ? <ExternalLink className={`hover:underline ${focus}`} href={source.url} style={{ color: 'var(--ui-accent)' }}>{source.title}</ExternalLink> : source.title}
+        {source.url ? <ExternalLink className={focus} href={source.url} style={{ color: 'var(--ui-accent)', textDecoration: 'underline', textUnderlineOffset: '0.15em' }}>{source.title}</ExternalLink> : source.title}
       </div>
       {source.source && <span className={`font-mono ${quiet}`}>{source.source}</span>}
       {excerpt && source.snippet && <p className={quiet}>{source.snippet}</p>}
@@ -32,7 +32,8 @@ function SourceRow({ source, excerpt = false }: { source: Source; excerpt?: bool
 
 function Status({ activity }: { activity: LtgActivity }) {
   const tone = activity.status === 'failed' ? 'text-(--ui-diff-remove-foreground)' : activity.status === 'ready' ? 'text-(--ui-diff-add-foreground)' : 'text-(--ui-text-secondary)'
-  return <span className={`rounded border border-(--ui-stroke-secondary) px-1.5 py-0.5 font-mono text-xs ${tone}`}>{labels[activity.status]}</span>
+  const emphasis = activity.status === 'failed' ? 'border-current font-bold uppercase' : 'border-(--ui-stroke-secondary)'
+  return <span className={`rounded border px-1.5 py-0.5 font-mono text-xs ${tone} ${emphasis}`}>{labels[activity.status]}</span>
 }
 
 function Extract({ activity }: { activity: LtgActivity }) {
@@ -48,11 +49,11 @@ function Extract({ activity }: { activity: LtgActivity }) {
 export function LtgActivityCard({ activity }: { activity: LtgActivity }) {
   const count = activity.results?.length
   return (
-    <section aria-label={`LTG ${activity.title}`} className={shell} data-ltg-card={activity.kind}>
+    <section aria-label={`LTG ${activity.title}`} className={`${shell}${activity.status === 'failed' ? ' border-s-[3px] border-s-(--ui-diff-remove-foreground)' : ''}`} data-ltg-card={activity.kind}>
       <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 px-3 py-2.5">
         <Codicon className="text-(--ui-accent)" name={icons[activity.kind]} />
         <span className="min-w-0 flex-1 font-semibold">{activity.title}</span>
-        {count !== undefined ? <span className={quiet}>{count} {count === 1 ? 'result' : 'results'}</span> : <Status activity={activity} />}
+        {count !== undefined ? <span className={quiet}>{count} {count === 1 ? 'result' : 'results'}{count > 2 ? ' · 2 shown' : ''}</span> : <Status activity={activity} />}
         <Duration ms={activity.durationMs} />
       </header>
       {activity.kind === 'extract' && <div className="px-3 pb-3"><Extract activity={activity} /></div>}
@@ -74,7 +75,7 @@ export function LtgActivityCard({ activity }: { activity: LtgActivity }) {
             {activity.results.slice(0, 2).map((source, index) => <li className="py-2" key={index}><SourceRow source={source} /></li>)}
           </ol> : null}
           {activity.results && activity.results.length > 2 && <details className="border-t border-(--ui-stroke-tertiary)">
-            <summary className={disclosure}>Show {activity.results.length - 2} more {activity.results.length === 3 ? 'result' : 'results'}</summary>
+            <summary className={disclosure}>Show {activity.results.length - 2} more</summary>
             <ol className="grid gap-2 px-3 pb-3" start={3}>
               {activity.results.slice(2).map((source, index) => <li key={index}><SourceRow excerpt source={source} /></li>)}
             </ol>
@@ -90,7 +91,7 @@ export function LtgExtractGroup({ activities }: { activities: LtgActivity[] }) {
   return (
     <details className={shell} data-ltg-card="extract-group">
       <summary className={`${disclosure} text-sm font-semibold text-(--ui-text-primary)`}>
-        Web extracts · {activities.length} pages{failures ? ` · ${failures} not completed` : ''}
+        Web extracts: {activities.length} pages{failures ? ` · ${failures} not completed` : ''}
       </summary>
       <ol className="divide-y divide-(--ui-stroke-tertiary) border-t border-(--ui-stroke-tertiary) px-3">
         {activities.map((activity, index) => <li className="py-2.5" key={index}><Extract activity={activity} /></li>)}
